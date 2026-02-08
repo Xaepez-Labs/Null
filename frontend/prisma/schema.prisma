@@ -1,0 +1,88 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String       @id @default(cuid())
+  walletAddress String       @unique
+  scienceScore  Int          @default(0)
+  createdAt     DateTime     @default(now())
+  experiments   Experiment[]
+  notifications Notification[]
+}
+
+model Experiment {
+  id              String   @id @default(cuid())
+  chainExperimentId String?   @unique // Links to Solidity uint256 ID (String for safety)
+  title           String   @default("Untitled Experiment") // Added default for compatibility
+  hypothesis      String
+  expectedOutcome String
+  sampleSize      String
+  methodology     String
+  ipfsLink        String?
+  aiAnalysis      String?  // JSON string of AIAnalysisResult
+  researcherId    String
+  researcher      User     @relation(fields: [researcherId], references: [id])
+  status          String   @default("PENDING") // PENDING, PEER_REVIEW, COMPLETED, FAILED
+  resultPositive  Boolean?
+  rewardAmount    String?  // Stored as string to handle large BigInts from chain
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  reviews         Review[]
+}
+
+model Review {
+  id              String   @id @default(cuid())
+  experimentId    String
+  experiment      Experiment @relation(fields: [experimentId], references: [id])
+  reviewerWallet  String
+  status          String   @default("ASSIGNED") // ASSIGNED, COMMITTED, REVEALED
+  votePositive    Boolean?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Proposal {
+  id              Int      @id @default(autoincrement()) // Matches chain ID
+  proposerWallet  String
+  description     String
+  createdAt       DateTime @default(now())
+  votes           Vote[]
+}
+
+model Vote {
+  id              String   @id @default(cuid())
+  proposalId      Int
+  proposal        Proposal @relation(fields: [proposalId], references: [id])
+  voterWallet     String
+  support         Boolean
+  weight          Int
+  createdAt       DateTime @default(now())
+}
+
+model Notification {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  message         String
+  type            String   // ASSIGNMENT, REWARD, SYSTEM
+  read            Boolean  @default(false)
+  createdAt       DateTime @default(now())
+}
+
+model Bounty {
+  id              Int      @id @default(autoincrement()) // Chain ID
+  creatorWallet   String
+  description     String
+  amount          String   // Wei
+  claimed         Boolean  @default(false)
+  createdAt       DateTime @default(now())
+}
